@@ -6,6 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Slip Upload</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
   <style>
     * { box-sizing: border-box; }
     html, body {
@@ -42,7 +43,7 @@
     .tabs {
       width: 100%;
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: repeat(3, 1fr);
       gap: 6px;
       padding: 5px;
       background: #e9edf7;
@@ -62,6 +63,7 @@
       align-items: center;
       justify-content: center;
       gap: 8px;
+      padding: 6px 10px;
       touch-action: manipulation;
     }
     .tab-button[aria-selected="true"] {
@@ -134,6 +136,29 @@
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
       gap: 16px;
+    }
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+      gap: 16px;
+    }
+    .charts-grid[hidden] {
+      display: none;
+    }
+    .chart-box {
+      border: 1px solid #e5e9f2;
+      border-radius: 14px;
+      padding: 16px;
+      background: #ffffff;
+    }
+    .chart-title {
+      margin: 0 0 12px;
+      font-size: 15px;
+      font-weight: 700;
+      color: #202a42;
+    }
+    .chart-canvas {
+      min-height: 280px;
     }
     .slip-card {
       border: 1px solid #e5e9f2;
@@ -572,6 +597,10 @@
         <span>Saved slips</span>
         <span id="cardsCount" class="tab-count" hidden>0</span>
       </button>
+      <button id="tabCharts" class="tab-button" type="button" role="tab" aria-selected="false" aria-controls="panelCharts">
+        <i class="fa-solid fa-chart-pie" aria-hidden="true"></i>
+        <span>Analytics</span>
+      </button>
     </div>
 
     <section id="panelUpload" class="panel" role="tabpanel" aria-labelledby="tabUpload">
@@ -649,6 +678,29 @@
         <p id="cardsMessage" class="gallery-empty" hidden></p>
       </div>
     </section>
+
+    <section id="panelCharts" class="panel" role="tabpanel" aria-labelledby="tabCharts" hidden>
+      <div class="gallery-card">
+        <div class="gallery-header">
+          <h2>Submission analytics</h2>
+          <button id="refreshChartsButton" class="refresh-button" type="button">
+            <i class="fa-solid fa-rotate-right" aria-hidden="true"></i>
+            <span>Refresh</span>
+          </button>
+        </div>
+        <div id="chartsGrid" class="charts-grid" hidden>
+          <div class="chart-box">
+            <h3 class="chart-title">By category</h3>
+            <div id="categoryChart" class="chart-canvas"></div>
+          </div>
+          <div class="chart-box">
+            <h3 class="chart-title">By payment method</h3>
+            <div id="methodChart" class="chart-canvas"></div>
+          </div>
+        </div>
+        <p id="chartsMessage" class="gallery-empty" hidden></p>
+      </div>
+    </section>
   </main>
 
   <div id="slipModal" class="modal-backdrop" hidden>
@@ -707,12 +759,19 @@
     const statusEl = document.getElementById('status');
     const tabUpload = document.getElementById('tabUpload');
     const tabCards = document.getElementById('tabCards');
+    const tabCharts = document.getElementById('tabCharts');
     const panelUpload = document.getElementById('panelUpload');
     const panelCards = document.getElementById('panelCards');
+    const panelCharts = document.getElementById('panelCharts');
     const cardsCount = document.getElementById('cardsCount');
     const cardsGrid = document.getElementById('cardsGrid');
     const cardsMessage = document.getElementById('cardsMessage');
     const refreshButton = document.getElementById('refreshButton');
+    const refreshChartsButton = document.getElementById('refreshChartsButton');
+    const chartsGrid = document.getElementById('chartsGrid');
+    const chartsMessage = document.getElementById('chartsMessage');
+    const categoryChartEl = document.getElementById('categoryChart');
+    const methodChartEl = document.getElementById('methodChart');
     const slipModal = document.getElementById('slipModal');
     const modalTitle = document.getElementById('modalTitle');
     const modalClose = document.getElementById('modalClose');
@@ -727,6 +786,9 @@
     const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
     const maxBytes = 10 * 1024 * 1024;
     let hasLoadedCards = false;
+    let cachedItems = [];
+    let categoryChart = null;
+    let methodChart = null;
     let activeModalFileId = null;
     let lastFocusedEl = null;
 
@@ -755,6 +817,122 @@
       text.textContent = label;
       submitButton.appendChild(icon);
       submitButton.appendChild(text);
+    }
+
+    function formatCategoryLabel(value) {
+      const labels = {
+        tuition: 'Tuition',
+        membership: 'Membership',
+        other: 'Other'
+      };
+      return labels[value] || value || 'Unspecified';
+    }
+
+    function formatMethodLabel(value) {
+      const labels = {
+        bank_transfer: 'Bank transfer',
+        promptpay: 'PromptPay'
+      };
+      return labels[value] || value || 'Unspecified';
+    }
+
+    function destroyCharts() {
+      if (categoryChart) {
+        categoryChart.destroy();
+        categoryChart = null;
+      }
+      if (methodChart) {
+        methodChart.destroy();
+        methodChart = null;
+      }
+    }
+
+    function renderCharts(items) {
+      destroyCharts();
+
+      if (typeof ApexCharts === 'undefined') {
+        chartsGrid.hidden = true;
+        chartsMessage.hidden = false;
+        chartsMessage.textContent = 'Chart library failed to load.';
+        return;
+      }
+
+      if (!items.length) {
+        chartsGrid.hidden = true;
+        chartsMessage.hidden = false;
+        chartsMessage.textContent = 'No slips have been saved yet.';
+        return;
+      }
+
+      chartsMessage.hidden = true;
+      chartsGrid.hidden = false;
+
+      const categoryCounts = {};
+      const methodCounts = {};
+      items.forEach(function (item) {
+        const cat = formatCategoryLabel(item.category);
+        const meth = formatMethodLabel(item.method);
+        categoryCounts[cat] = (categoryCounts[cat] || 0) + 1;
+        methodCounts[meth] = (methodCounts[meth] || 0) + 1;
+      });
+
+      const catLabels = Object.keys(categoryCounts);
+      const catSeries = catLabels.map(function (key) { return categoryCounts[key]; });
+
+      const methLabels = Object.keys(methodCounts);
+      const methSeries = methLabels.map(function (key) { return methodCounts[key]; });
+
+      categoryChart = new ApexCharts(categoryChartEl, {
+        chart: {
+          type: 'donut',
+          height: 280,
+          fontFamily: 'inherit'
+        },
+        labels: catLabels,
+        series: catSeries,
+        colors: ['#635bdb', '#147449', '#f59e0b', '#94a3b8'],
+        legend: {
+          position: 'bottom'
+        },
+        dataLabels: {
+          enabled: true
+        }
+      });
+      categoryChart.render();
+
+      methodChart = new ApexCharts(methodChartEl, {
+        chart: {
+          type: 'bar',
+          height: 280,
+          fontFamily: 'inherit',
+          toolbar: { show: false }
+        },
+        series: [{
+          name: 'Slips',
+          data: methSeries
+        }],
+        xaxis: {
+          categories: methLabels
+        },
+        yaxis: {
+          min: 0,
+          forceNiceScale: true,
+          labels: {
+            formatter: function (val) { return Math.round(val); }
+          }
+        },
+        colors: ['#635bdb'],
+        plotOptions: {
+          bar: {
+            borderRadius: 6,
+            columnWidth: '45%'
+          }
+        },
+        dataLabels: {
+          enabled: true
+        }
+      });
+      methodChart.render();
     }
 
     function renderModalMedia(item) {
@@ -810,32 +988,55 @@
     }
 
     function switchTab(target) {
+      const showUpload = target === 'upload';
       const showCards = target === 'cards';
-      tabUpload.setAttribute('aria-selected', String(!showCards));
+      const showCharts = target === 'charts';
+
+      tabUpload.setAttribute('aria-selected', String(showUpload));
       tabCards.setAttribute('aria-selected', String(showCards));
-      panelUpload.hidden = showCards;
+      tabCharts.setAttribute('aria-selected', String(showCharts));
+
+      panelUpload.hidden = !showUpload;
       panelCards.hidden = !showCards;
-      if (showCards && !hasLoadedCards) {
+      panelCharts.hidden = !showCharts;
+
+      if ((showCards || showCharts) && !hasLoadedCards) {
         loadSubmissions();
+      } else if (showCharts) {
+        renderCharts(cachedItems);
       }
     }
 
     function loadSubmissions() {
       refreshButton.disabled = true;
+      refreshChartsButton.disabled = true;
       cardsMessage.hidden = false;
       cardsMessage.textContent = 'Loading saved slips...';
       cardsGrid.innerHTML = '';
+      chartsGrid.hidden = true;
+      chartsMessage.hidden = false;
+      chartsMessage.textContent = 'Loading analytics...';
 
       google.script.run
         .withSuccessHandler(function (items) {
           refreshButton.disabled = false;
+          refreshChartsButton.disabled = false;
           hasLoadedCards = true;
-          renderCards(items || []);
+          cachedItems = items || [];
+          renderCards(cachedItems);
+          if (!panelCharts.hidden) {
+            renderCharts(cachedItems);
+          }
         })
         .withFailureHandler(function (err) {
           refreshButton.disabled = false;
+          refreshChartsButton.disabled = false;
+          const message = err && err.message ? err.message : 'Could not load saved slips.';
           cardsMessage.hidden = false;
-          cardsMessage.textContent = err && err.message ? err.message : 'Could not load saved slips.';
+          cardsMessage.textContent = message;
+          chartsGrid.hidden = true;
+          chartsMessage.hidden = false;
+          chartsMessage.textContent = message;
         })
         .getSubmissions();
     }
@@ -956,7 +1157,12 @@
       switchTab('cards');
     });
 
+    tabCharts.addEventListener('click', function () {
+      switchTab('charts');
+    });
+
     refreshButton.addEventListener('click', loadSubmissions);
+    refreshChartsButton.addEventListener('click', loadSubmissions);
     modalClose.addEventListener('click', closeModal);
     slipModal.addEventListener('click', function (event) {
       if (event.target === slipModal) closeModal();
