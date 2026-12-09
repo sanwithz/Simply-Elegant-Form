@@ -1,0 +1,1044 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <base target="_top">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Slip Upload</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+    }
+    body {
+      min-height: 100vh;
+      min-height: 100dvh;
+      padding: max(16px, env(safe-area-inset-top))
+               max(16px, env(safe-area-inset-right))
+               max(24px, env(safe-area-inset-bottom))
+               max(16px, env(safe-area-inset-left));
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      align-items: center;
+      background: #f5f7fc;
+      color: #202a42;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.55;
+      -webkit-text-size-adjust: 100%;
+    }
+    .app-shell {
+      width: 100%;
+      max-width: 920px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+    .tabs {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      padding: 5px;
+      background: #e9edf7;
+      border-radius: 12px;
+    }
+    .tab-button {
+      min-height: 42px;
+      border: 0;
+      border-radius: 9px;
+      background: transparent;
+      color: #4f5972;
+      font: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      touch-action: manipulation;
+    }
+    .tab-button[aria-selected="true"] {
+      background: #ffffff;
+      color: #202a42;
+      box-shadow: 0 2px 8px rgba(34, 46, 88, 0.08);
+    }
+    .tab-count {
+      font-size: 11px;
+      font-weight: 700;
+      color: #635bdb;
+      background: #f0efff;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .panel {
+      width: 100%;
+      display: flex;
+      justify-content: center;
+    }
+    .panel[hidden] {
+      display: none;
+    }
+    .preview {
+      width: 100%;
+      background: #ffffff;
+      border: 1px solid #e5e9f2;
+      border-radius: clamp(14px, 3vw, 22px);
+      padding: clamp(18px, 5vw, 30px);
+      box-shadow: 0 16px 45px rgba(34, 46, 88, 0.05);
+    }
+    .gallery-card {
+      width: 100%;
+      background: #ffffff;
+      border: 1px solid #e5e9f2;
+      border-radius: clamp(14px, 3vw, 22px);
+      padding: clamp(18px, 4vw, 28px);
+      box-shadow: 0 16px 45px rgba(34, 46, 88, 0.05);
+    }
+    .gallery-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .gallery-header h2 {
+      margin: 0;
+      font-size: clamp(17px, 2.5vw, 20px);
+      letter-spacing: -0.02em;
+    }
+    .refresh-button {
+      min-height: 38px;
+      border: 1px solid #dfe4f0;
+      background: #ffffff;
+      color: #202a42;
+      border-radius: 9px;
+      padding: 6px 14px;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      touch-action: manipulation;
+    }
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+      gap: 16px;
+    }
+    .slip-card {
+      border: 1px solid #e5e9f2;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #ffffff;
+      display: flex;
+      flex-direction: column;
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .slip-thumb {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      padding: 0;
+      border: 0;
+      background: #f5f7fc;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      border-bottom: 1px solid #edf0f7;
+      cursor: pointer;
+    }
+    .slip-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .slip-thumb-placeholder {
+      font-size: 12px;
+      font-weight: 600;
+      color: #6b748b;
+      padding: 12px;
+      text-align: center;
+    }
+    .slip-body {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex: 1;
+    }
+    .slip-name {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      color: #202a42;
+      word-break: break-word;
+    }
+    .slip-meta {
+      margin: 0;
+      font-size: 12px;
+      color: #5f6880;
+      word-break: break-word;
+    }
+    .slip-link {
+      margin-top: auto;
+      padding-top: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #635bdb;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .gallery-empty {
+      margin: 12px 0 4px;
+      font-size: 14px;
+      color: #5f6880;
+      text-align: center;
+    }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      padding: max(16px, env(safe-area-inset-top))
+               max(16px, env(safe-area-inset-right))
+               max(16px, env(safe-area-inset-bottom))
+               max(16px, env(safe-area-inset-left));
+      background: rgba(18, 25, 43, 0.74);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-backdrop[hidden] {
+      display: none;
+    }
+    .modal-dialog {
+      width: 100%;
+      max-width: 680px;
+      max-height: calc(100dvh - 32px);
+      background: #ffffff;
+      border-radius: clamp(14px, 3vw, 20px);
+      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.35);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 18px;
+      border-bottom: 1px solid #e5e9f2;
+    }
+    .modal-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      color: #202a42;
+      word-break: break-word;
+    }
+    .modal-close {
+      min-width: 40px;
+      min-height: 40px;
+      border: 1px solid #dfe4f0;
+      border-radius: 9px;
+      background: #ffffff;
+      color: #202a42;
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      touch-action: manipulation;
+    }
+    .modal-content {
+      padding: 18px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .modal-media {
+      width: 100%;
+      min-height: 200px;
+      max-height: 60dvh;
+      background: #f5f7fc;
+      border: 1px solid #edf0f7;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .modal-media img {
+      max-width: 100%;
+      max-height: 60dvh;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      display: block;
+    }
+    .modal-details {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .field-label {
+      display: block;
+      font-size: 13px;
+      font-weight: 700;
+      margin: 15px 0 6px;
+    }
+    .field-label:first-of-type {
+      margin-top: 0;
+    }
+    .field-input {
+      width: 100%;
+      min-height: 44px;
+      border: 1px solid #e0e4ee;
+      border-radius: 9px;
+      padding: 10px 12px;
+      color: #202a42;
+      font: inherit;
+      font-size: 16px;
+      background: #ffffff;
+      appearance: none;
+    }
+    .field-input::placeholder {
+      color: #a1a9ba;
+    }
+    select.field-input {
+      background-image: linear-gradient(45deg, transparent 50%, #5f6880 50%),
+                        linear-gradient(135deg, #5f6880 50%, transparent 50%);
+      background-position: calc(100% - 18px) 50%, calc(100% - 12px) 50%;
+      background-size: 6px 6px, 6px 6px;
+      background-repeat: no-repeat;
+      padding-right: 36px;
+      cursor: pointer;
+    }
+    .choice-group {
+      border: 0;
+      margin: 15px 0 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .choice-group legend.field-label {
+      margin: 0 0 4px;
+    }
+    .choice-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 44px;
+      padding: 8px 12px;
+      border: 1px solid #e0e4ee;
+      border-radius: 9px;
+      background: #ffffff;
+      font-size: 14px;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .choice-item input[type="radio"],
+    .choice-item input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      margin: 0;
+      accent-color: #635bdb;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+    .choice-confirm {
+      margin-top: 15px;
+      border: 0;
+      padding: 4px 0;
+      background: transparent;
+    }
+    .field-input:focus-visible,
+    .upload-box:focus-within,
+    .submit-button:focus-visible,
+    .tab-button:focus-visible,
+    .refresh-button:focus-visible,
+    .slip-thumb:focus-visible,
+    .slip-link:focus-visible,
+    .modal-close:focus-visible,
+    .footer-social-link:focus-visible,
+    .choice-item input:focus-visible {
+      outline: 3px solid #8c85ff;
+      outline-offset: 2px;
+    }
+    .upload-box {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 112px;
+      border: 1px dashed #b9b5e9;
+      border-radius: 11px;
+      padding: clamp(16px, 4vw, 22px) 16px;
+      text-align: center;
+      color: #6b65bb;
+      background: #fafaff;
+      font-size: 14px;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .upload-box input[type="file"] {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      cursor: pointer;
+    }
+    .upload-box .upload-icon {
+      font-size: 24px;
+      display: block;
+      margin: 0 auto 6px;
+    }
+    .upload-box small {
+      margin-top: 2px;
+      font-size: 12px;
+    }
+    .file-name {
+      display: block;
+      margin-top: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #202a42;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+    }
+    .submit-button {
+      width: 100%;
+      min-height: 46px;
+      margin-top: 18px;
+      border: 0;
+      background: #635bdb;
+      color: #ffffff;
+      border-radius: 9px;
+      padding: 12px 16px;
+      font: inherit;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      touch-action: manipulation;
+    }
+    @media (hover: hover) {
+      .upload-box:hover {
+        background: #f4f3ff;
+        border-color: #8c85ff;
+      }
+      .submit-button:hover:not(:disabled) {
+        background: #534bc9;
+      }
+      .refresh-button:hover:not(:disabled),
+      .modal-close:hover {
+        background: #f5f7fc;
+      }
+      .slip-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 10px 24px rgba(34, 46, 88, 0.08);
+      }
+      .slip-link:hover {
+        text-decoration: underline;
+      }
+      .footer-social-link--facebook:hover {
+        color: #1d4ed8;
+        transform: translateY(-2px);
+      }
+      .footer-social-link--youtube:hover {
+        color: #b91c1c;
+        transform: translateY(-2px);
+      }
+    }
+    .submit-button:active:not(:disabled) {
+      transform: scale(0.99);
+    }
+    .submit-button:disabled,
+    .refresh-button:disabled {
+      opacity: 0.65;
+      cursor: wait;
+    }
+    #status {
+      min-height: 20px;
+      margin: 12px 0 0;
+      font-size: 13px;
+      word-break: break-word;
+    }
+    #status.error { color: #b42332; }
+    #status.success { color: #147449; }
+
+    .site-footer {
+      width: 100%;
+      max-width: 920px;
+      margin: 40px auto 0;
+      padding: 48px 16px;
+      background: #ffffff;
+      border: 1px solid #f1f5f9;
+      border-radius: clamp(14px, 3vw, 22px);
+      box-shadow: 0 16px 45px rgba(34, 46, 88, 0.04);
+    }
+    .footer-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 0 16px;
+      text-align: center;
+    }
+    .footer-socials {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 24px;
+      margin-bottom: 24px;
+    }
+    .footer-social-link {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      text-decoration: none;
+      border-radius: 8px;
+      padding: 4px;
+      transition: color 0.15s ease, transform 0.15s ease;
+    }
+    .footer-social-link--facebook {
+      color: #2563eb;
+    }
+    .footer-social-link--youtube {
+      color: #dc2626;
+    }
+    .footer-copy {
+      margin: 0 0 4px;
+      font-size: 14px;
+      font-weight: 500;
+      color: #64748b;
+    }
+    .footer-tagline {
+      margin: 0;
+      font-size: 10px;
+      color: #cbd5e1;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+    }
+
+    @media (min-width: 768px) {
+      .field-label {
+        font-size: 12px;
+      }
+      .field-input {
+        font-size: 14px;
+      }
+      .upload-box {
+        font-size: 13px;
+      }
+      .submit-button {
+        font-size: 14px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app-shell">
+    <div class="tabs" role="tablist" aria-label="Slip sections">
+      <button id="tabUpload" class="tab-button" type="button" role="tab" aria-selected="true" aria-controls="panelUpload">
+        <i class="fa-solid fa-cloud-arrow-up" aria-hidden="true"></i>
+        <span>Upload slip</span>
+      </button>
+      <button id="tabCards" class="tab-button" type="button" role="tab" aria-selected="false" aria-controls="panelCards">
+        <i class="fa-solid fa-images" aria-hidden="true"></i>
+        <span>Saved slips</span>
+        <span id="cardsCount" class="tab-count" hidden>0</span>
+      </button>
+    </div>
+
+    <section id="panelUpload" class="panel" role="tabpanel" aria-labelledby="tabUpload">
+      <form id="slipForm" class="preview" novalidate>
+        <label class="field-label" for="name">Name</label>
+        <input id="name" class="field-input" name="name" type="text" placeholder="Your full name" autocomplete="name" maxlength="100" required>
+
+        <label class="field-label" for="email">Email</label>
+        <input id="email" class="field-input" name="email" type="email" placeholder="you@example.com" autocomplete="email" maxlength="254" required>
+
+        <label class="field-label" for="category">Payment category</label>
+        <select id="category" class="field-input" name="category" required>
+          <option value="" disabled selected>Select a category</option>
+          <option value="tuition">Tuition</option>
+          <option value="membership">Membership</option>
+          <option value="other">Other</option>
+        </select>
+
+        <fieldset class="choice-group">
+          <legend class="field-label">Payment method</legend>
+          <label class="choice-item">
+            <input type="radio" name="method" value="bank_transfer" required>
+            <span>Bank transfer</span>
+          </label>
+          <label class="choice-item">
+            <input type="radio" name="method" value="promptpay">
+            <span>PromptPay</span>
+          </label>
+        </fieldset>
+
+        <fieldset class="choice-group">
+          <legend class="field-label">Options</legend>
+          <label class="choice-item">
+            <input type="checkbox" name="options" value="receipt">
+            <span>Request official receipt</span>
+          </label>
+          <label class="choice-item">
+            <input type="checkbox" name="options" value="urgent">
+            <span>Urgent verification</span>
+          </label>
+        </fieldset>
+
+        <label class="field-label" for="slip">Upload slip</label>
+        <label class="upload-box" for="slip">
+          <input id="slip" name="slip" type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf" required>
+          <i class="fa-solid fa-cloud-arrow-up upload-icon" aria-hidden="true"></i>
+          <span>Choose an image or PDF</span>
+          <small>Maximum 10 MB</small>
+          <span id="fileName" class="file-name"></span>
+        </label>
+
+        <label class="choice-item choice-confirm">
+          <input id="agree" type="checkbox" name="agree" required>
+          <span>I confirm the slip details are accurate.</span>
+        </label>
+
+        <button id="submitButton" class="submit-button" type="submit">
+          <i class="fa-solid fa-paper-plane" aria-hidden="true"></i>
+          <span>Submit slip</span>
+        </button>
+        <div id="status" role="status" aria-live="polite"></div>
+      </form>
+    </section>
+
+    <section id="panelCards" class="panel" role="tabpanel" aria-labelledby="tabCards" hidden>
+      <div class="gallery-card">
+        <div class="gallery-header">
+          <h2>Saved slips</h2>
+          <button id="refreshButton" class="refresh-button" type="button">
+            <i class="fa-solid fa-rotate-right" aria-hidden="true"></i>
+            <span>Refresh</span>
+          </button>
+        </div>
+        <div id="cardsGrid" class="cards-grid"></div>
+        <p id="cardsMessage" class="gallery-empty" hidden></p>
+      </div>
+    </section>
+  </main>
+
+  <div id="slipModal" class="modal-backdrop" hidden>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-header">
+        <h3 id="modalTitle" class="modal-title">Slip preview</h3>
+        <button id="modalClose" class="modal-close" type="button" aria-label="Close modal">
+          <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+        </button>
+      </div>
+      <div class="modal-content">
+        <div id="modalMedia" class="modal-media"></div>
+        <div class="modal-details">
+          <p id="modalEmail" class="slip-meta"></p>
+          <p id="modalCategory" class="slip-meta" hidden></p>
+          <p id="modalMethod" class="slip-meta" hidden></p>
+          <p id="modalOptions" class="slip-meta" hidden></p>
+          <p id="modalFile" class="slip-meta"></p>
+          <p id="modalDate" class="slip-meta"></p>
+          <a id="modalLink" class="slip-link" target="_blank" rel="noopener noreferrer" hidden>
+            <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
+            <span>Open in Drive</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-socials">
+        <a href="https://www.facebook.com/SanwithzWebapp" target="_blank" rel="noopener noreferrer" class="footer-social-link footer-social-link--facebook" aria-label="Facebook">
+          <i class="fa-brands fa-facebook" aria-hidden="true"></i>
+        </a>
+        <a href="https://www.youtube.com/@Sanwithz" target="_blank" rel="noopener noreferrer" class="footer-social-link footer-social-link--youtube" aria-label="YouTube">
+          <i class="fa-brands fa-youtube" aria-hidden="true"></i>
+        </a>
+      </div>
+      <p class="footer-copy">
+        © <span id="copyrightYear"></span> Copyright | พัฒนาโดยครูสิทธิชาติ สิทธิ
+      </p>
+      <p class="footer-tagline">Education Technology &amp; Innovation</p>
+    </div>
+  </footer>
+
+  <script>
+    const copyrightYearEl = document.getElementById('copyrightYear');
+    if (copyrightYearEl) {
+      copyrightYearEl.textContent = String(new Date().getFullYear());
+    }
+
+    const form = document.getElementById('slipForm');
+    const slipInput = document.getElementById('slip');
+    const fileNameEl = document.getElementById('fileName');
+    const submitButton = document.getElementById('submitButton');
+    const statusEl = document.getElementById('status');
+    const tabUpload = document.getElementById('tabUpload');
+    const tabCards = document.getElementById('tabCards');
+    const panelUpload = document.getElementById('panelUpload');
+    const panelCards = document.getElementById('panelCards');
+    const cardsCount = document.getElementById('cardsCount');
+    const cardsGrid = document.getElementById('cardsGrid');
+    const cardsMessage = document.getElementById('cardsMessage');
+    const refreshButton = document.getElementById('refreshButton');
+    const slipModal = document.getElementById('slipModal');
+    const modalTitle = document.getElementById('modalTitle');
+    const modalClose = document.getElementById('modalClose');
+    const modalMedia = document.getElementById('modalMedia');
+    const modalEmail = document.getElementById('modalEmail');
+    const modalCategory = document.getElementById('modalCategory');
+    const modalMethod = document.getElementById('modalMethod');
+    const modalOptions = document.getElementById('modalOptions');
+    const modalFile = document.getElementById('modalFile');
+    const modalDate = document.getElementById('modalDate');
+    const modalLink = document.getElementById('modalLink');
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+    const maxBytes = 10 * 1024 * 1024;
+    let hasLoadedCards = false;
+    let activeModalFileId = null;
+    let lastFocusedEl = null;
+
+    function setStatus(text, kind) {
+      statusEl.textContent = text;
+      statusEl.className = kind || '';
+    }
+
+    function setOptionalMeta(el, label, value) {
+      if (value) {
+        el.textContent = label + ': ' + value;
+        el.hidden = false;
+      } else {
+        el.textContent = '';
+        el.hidden = true;
+      }
+    }
+
+    function setSubmitButtonState(disabled, label) {
+      submitButton.disabled = disabled;
+      submitButton.innerHTML = '';
+      const icon = document.createElement('i');
+      icon.className = disabled ? 'fa-solid fa-spinner fa-spin' : 'fa-solid fa-paper-plane';
+      icon.setAttribute('aria-hidden', 'true');
+      const text = document.createElement('span');
+      text.textContent = label;
+      submitButton.appendChild(icon);
+      submitButton.appendChild(text);
+    }
+
+    function renderModalMedia(item) {
+      modalMedia.innerHTML = '';
+      if (item._dataUri) {
+        const img = document.createElement('img');
+        img.src = item._dataUri;
+        img.alt = item.name ? 'Slip uploaded by ' + item.name : 'Uploaded slip';
+        modalMedia.appendChild(img);
+        return;
+      }
+      const placeholder = document.createElement('span');
+      placeholder.className = 'slip-thumb-placeholder';
+      if (item._thumbFailed) {
+        placeholder.textContent = item.isPdf ? 'PDF document' : 'Preview unavailable';
+      } else {
+        placeholder.textContent = item.isPdf ? 'PDF document' : 'Loading preview...';
+      }
+      modalMedia.appendChild(placeholder);
+    }
+
+    function openModal(item) {
+      lastFocusedEl = document.activeElement;
+      activeModalFileId = item.fileId;
+      modalTitle.textContent = item.name || 'Unnamed';
+      modalEmail.textContent = item.email;
+      setOptionalMeta(modalCategory, 'Category', item.category);
+      setOptionalMeta(modalMethod, 'Method', item.method);
+      setOptionalMeta(modalOptions, 'Options', item.options);
+      modalFile.textContent = item.fileName;
+      modalDate.textContent = item.submittedAt;
+
+      if (item.fileUrl && item.fileUrl.indexOf('https://') === 0) {
+        modalLink.href = item.fileUrl;
+        modalLink.hidden = false;
+      } else {
+        modalLink.removeAttribute('href');
+        modalLink.hidden = true;
+      }
+
+      renderModalMedia(item);
+      slipModal.hidden = false;
+      modalClose.focus();
+    }
+
+    function closeModal() {
+      if (slipModal.hidden) return;
+      slipModal.hidden = true;
+      activeModalFileId = null;
+      if (lastFocusedEl && typeof lastFocusedEl.focus === 'function') {
+        lastFocusedEl.focus();
+      }
+    }
+
+    function switchTab(target) {
+      const showCards = target === 'cards';
+      tabUpload.setAttribute('aria-selected', String(!showCards));
+      tabCards.setAttribute('aria-selected', String(showCards));
+      panelUpload.hidden = showCards;
+      panelCards.hidden = !showCards;
+      if (showCards && !hasLoadedCards) {
+        loadSubmissions();
+      }
+    }
+
+    function loadSubmissions() {
+      refreshButton.disabled = true;
+      cardsMessage.hidden = false;
+      cardsMessage.textContent = 'Loading saved slips...';
+      cardsGrid.innerHTML = '';
+
+      google.script.run
+        .withSuccessHandler(function (items) {
+          refreshButton.disabled = false;
+          hasLoadedCards = true;
+          renderCards(items || []);
+        })
+        .withFailureHandler(function (err) {
+          refreshButton.disabled = false;
+          cardsMessage.hidden = false;
+          cardsMessage.textContent = err && err.message ? err.message : 'Could not load saved slips.';
+        })
+        .getSubmissions();
+    }
+
+    function renderCards(items) {
+      cardsGrid.innerHTML = '';
+      cardsCount.textContent = String(items.length);
+      cardsCount.hidden = items.length === 0;
+
+      if (!items.length) {
+        cardsMessage.hidden = false;
+        cardsMessage.textContent = 'No slips have been saved yet.';
+        return;
+      }
+
+      cardsMessage.hidden = true;
+      items.forEach(function (item) {
+        const card = document.createElement('article');
+        card.className = 'slip-card';
+
+        const thumb = document.createElement('button');
+        thumb.type = 'button';
+        thumb.className = 'slip-thumb';
+        thumb.setAttribute('aria-label', 'Open slip for ' + (item.name || 'Unnamed'));
+        const placeholder = document.createElement('span');
+        placeholder.className = 'slip-thumb-placeholder';
+        placeholder.textContent = item.isPdf ? 'PDF document' : 'Loading preview...';
+        thumb.appendChild(placeholder);
+
+        const body = document.createElement('div');
+        body.className = 'slip-body';
+
+        const nameEl = document.createElement('h3');
+        nameEl.className = 'slip-name';
+        nameEl.textContent = item.name || 'Unnamed';
+
+        const emailEl = document.createElement('p');
+        emailEl.className = 'slip-meta';
+        emailEl.textContent = item.email;
+
+        const fileEl = document.createElement('p');
+        fileEl.className = 'slip-meta';
+        fileEl.textContent = item.fileName;
+
+        const dateEl = document.createElement('p');
+        dateEl.className = 'slip-meta';
+        dateEl.textContent = item.submittedAt;
+
+        body.appendChild(nameEl);
+        body.appendChild(emailEl);
+
+        if (item.category || item.method) {
+          const paymentEl = document.createElement('p');
+          paymentEl.className = 'slip-meta';
+          paymentEl.textContent = [item.category, item.method].filter(Boolean).join(' · ');
+          body.appendChild(paymentEl);
+        }
+
+        body.appendChild(fileEl);
+        body.appendChild(dateEl);
+
+        if (item.fileUrl && item.fileUrl.indexOf('https://') === 0) {
+          const link = document.createElement('a');
+          link.className = 'slip-link';
+          link.href = item.fileUrl;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          const linkIcon = document.createElement('i');
+          linkIcon.className = 'fa-solid fa-arrow-up-right-from-square';
+          linkIcon.setAttribute('aria-hidden', 'true');
+          const linkText = document.createElement('span');
+          linkText.textContent = 'Open in Drive';
+          link.appendChild(linkIcon);
+          link.appendChild(linkText);
+          body.appendChild(link);
+        }
+
+        card.addEventListener('click', function (event) {
+          if (event.target.closest('a')) return;
+          openModal(item);
+        });
+
+        card.appendChild(thumb);
+        card.appendChild(body);
+        cardsGrid.appendChild(card);
+
+        google.script.run
+          .withSuccessHandler(function (dataUri) {
+            if (!dataUri) {
+              item._thumbFailed = true;
+              placeholder.textContent = item.isPdf ? 'PDF document' : 'Preview unavailable';
+              if (activeModalFileId === item.fileId) renderModalMedia(item);
+              return;
+            }
+            item._dataUri = dataUri;
+            const img = document.createElement('img');
+            img.src = dataUri;
+            img.alt = item.name ? 'Slip uploaded by ' + item.name : 'Uploaded slip';
+            img.loading = 'lazy';
+            thumb.innerHTML = '';
+            thumb.appendChild(img);
+            if (activeModalFileId === item.fileId) renderModalMedia(item);
+          })
+          .withFailureHandler(function () {
+            item._thumbFailed = true;
+            placeholder.textContent = item.isPdf ? 'PDF document' : 'Preview unavailable';
+            if (activeModalFileId === item.fileId) renderModalMedia(item);
+          })
+          .getSlipThumbnail(item.fileId);
+      });
+    }
+
+    tabUpload.addEventListener('click', function () {
+      switchTab('upload');
+    });
+
+    tabCards.addEventListener('click', function () {
+      switchTab('cards');
+    });
+
+    refreshButton.addEventListener('click', loadSubmissions);
+    modalClose.addEventListener('click', closeModal);
+    slipModal.addEventListener('click', function (event) {
+      if (event.target === slipModal) closeModal();
+    });
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && !slipModal.hidden) {
+        closeModal();
+      }
+    });
+
+    slipInput.addEventListener('change', function () {
+      const file = slipInput.files[0];
+      fileNameEl.textContent = file ? file.name : '';
+      setStatus('');
+    });
+
+    form.addEventListener('submit', function (event) {
+      event.preventDefault();
+      const name = document.getElementById('name').value.trim();
+      const email = document.getElementById('email').value.trim();
+      const category = document.getElementById('category').value;
+      const selectedMethodEl = form.querySelector('input[name="method"]:checked');
+      const method = selectedMethodEl ? selectedMethodEl.value : '';
+      const options = Array.from(
+        form.querySelectorAll('input[name="options"]:checked')
+      ).map(function (el) {
+        return el.value;
+      });
+      const agreed = document.getElementById('agree').checked;
+      const file = slipInput.files[0];
+      setStatus('');
+
+      if (!name) return setStatus('Please enter your name.', 'error');
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return setStatus('Please enter a valid email address.', 'error');
+      }
+      if (!category) return setStatus('Please select a payment category.', 'error');
+      if (!method) return setStatus('Please choose a payment method.', 'error');
+      if (!file) return setStatus('Please choose an image or PDF.', 'error');
+      if (!allowedTypes.includes(file.type)) {
+        return setStatus('Choose a JPG, PNG, WEBP, or PDF file.', 'error');
+      }
+      if (file.size > maxBytes) {
+        return setStatus('Maximum 10 MB allowed.', 'error');
+      }
+      if (!agreed) return setStatus('Please confirm the slip details.', 'error');
+
+      setSubmitButtonState(true, 'Submitting...');
+
+      const reader = new FileReader();
+      reader.onerror = function () {
+        setSubmitButtonState(false, 'Submit slip');
+        setStatus('Could not read the selected file.', 'error');
+      };
+      reader.onload = function () {
+        const base64 = String(reader.result).split(',')[1];
+        google.script.run
+          .withSuccessHandler(function () {
+            setSubmitButtonState(false, 'Submit slip');
+            form.reset();
+            fileNameEl.textContent = '';
+            setStatus('Slip submitted successfully.', 'success');
+            loadSubmissions();
+          })
+          .withFailureHandler(function (err) {
+            setSubmitButtonState(false, 'Submit slip');
+            setStatus(err && err.message ? err.message : 'Submission failed.', 'error');
+          })
+          .submitSlip({
+            name: name,
+            email: email,
+            category: category,
+            method: method,
+            options: options,
+            agree: agreed,
+            fileName: file.name,
+            mimeType: file.type,
+            base64: base64
+          });
+      };
+      reader.readAsDataURL(file);
+    });
+  </script>
+</body>
+</html>
